@@ -16,13 +16,17 @@ import java.util.concurrent.Executors;
 )
 public abstract class AppDatabase extends RoomDatabase {
 
+    // Access to UserDao
     public abstract UserDao userDao();
 
+    // Singleton instance
     private static volatile AppDatabase INSTANCE;
 
+    // Background thread executor
     public static final ExecutorService databaseExecutor =
             Executors.newFixedThreadPool(4);
 
+    // Get database instance
     public static AppDatabase getInstance(Context context) {
 
         if (INSTANCE == null) {

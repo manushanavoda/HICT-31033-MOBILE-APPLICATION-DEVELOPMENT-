@@ -2,13 +2,15 @@
 package com.example.uidesignlab;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.content.pm.PackageManager;
 import android.location.Location;
 import android.os.Bundle;
 import android.os.Looper;
+import android.speech.tts.TextToSpeech;
 import android.widget.Button;
 import android.widget.TextView;
-import android.widget.Toast;
+import android.util.Log;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -27,39 +29,30 @@ import java.util.Locale;
 
 public class LocationActivity extends AppCompatActivity {
 
-    private TextView txtLocation;
-    private Button btnGetLocation;
-    private Button btnStartUpdates;
-    private Button btnStopUpdates;
+    private static final String TAG = "LocationLab";
 
     private FusedLocationProviderClient fusedLocationClient;
+    private TextView txtLocation;
     private LocationCallback locationCallback;
+    private LocationRequest locationRequest;
 
-    private static final int ACTION_GET = 1;
-    private static final int ACTION_START = 2;
+    // Text-to-Speech variables
+    private TextToSpeech tts;
+    private boolean isTtsReady = false;
 
-    private int pendingAction = 0;
-
-    private final ActivityResultLauncher<String[]> locationPermissionLauncher =
+    private final ActivityResultLauncher<String[]> permissionLauncher =
             registerForActivityResult(
                     new ActivityResultContracts.RequestMultiplePermissions(),
                     result -> {
-
-                        boolean granted =
-                                Boolean.TRUE.equals(result.get(
-                                        Manifest.permission.ACCESS_FINE_LOCATION))
-                                        || Boolean.TRUE.equals(result.get(
-                                        Manifest.permission.ACCESS_COARSE_LOCATION));
+                        boolean granted = hasLocationPermission();
 
                         if (granted) {
-                            performPendingAction();
+                            getLocation();
                         } else {
-                            Toast.makeText(this,
-                                    "Location permission denied",
-                                    Toast.LENGTH_SHORT).show();
+                            txtLocation.setText(
+                                    getString(R.string.location_permission_denied)
+                            );
                         }
-
-                        pendingAction = 0;
                     }
             );
 
@@ -68,195 +61,258 @@ public class LocationActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_location);
 
-        txtLocation = findViewById(R.id.txtLocation);
-        btnGetLocation = findViewById(R.id.btnGetLocation);
-        btnStartUpdates = findViewById(R.id.btnStartUpdates);
-        btnStopUpdates = findViewById(R.id.btnStopUpdates);
-
         fusedLocationClient =
                 LocationServices.getFusedLocationProviderClient(this);
 
-        createLocationCallback();
+        txtLocation = findViewById(R.id.txtLocation);
+
+        Button btnGetLocation = findViewById(R.id.btnGetLocation);
+        Button btnStartUpdates = findViewById(R.id.btnStartUpdates);
+        Button btnStopUpdates = findViewById(R.id.btnStopUpdates);
+
+        // Initialize Text-to-Speech
+        tts = new TextToSpeech(this, status -> {
+            if (status == TextToSpeech.SUCCESS) {
+
+                int languageResult = tts.setLanguage(Locale.US);
+
+                if (languageResult != TextToSpeech.LANG_MISSING_DATA
+                        && languageResult != TextToSpeech.LANG_NOT_SUPPORTED) {
+
+                    isTtsReady = true;
+                    Log.d(TAG, "Text-to-Speech initialized successfully");
+
+                } else {
+                    isTtsReady = false;
+                    Log.e(TAG, "English language is not supported");
+                }
+
+            } else {
+                Log.e(TAG, "Text-to-Speech initialization failed");
+            }
+        });
 
         btnGetLocation.setOnClickListener(v -> {
-            pendingAction = ACTION_GET;
-            checkLocationPermission();
+            if (hasLocationPermission()) {
+                getLocation();
+            } else {
+                permissionLauncher.launch(new String[]{
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                });
+            }
         });
 
         btnStartUpdates.setOnClickListener(v -> {
-            pendingAction = ACTION_START;
-            checkLocationPermission();
+            if (hasLocationPermission()) {
+                startUpdates();
+            } else {
+                permissionLauncher.launch(new String[]{
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                });
+            }
         });
 
-        btnStopUpdates.setOnClickListener(v -> stopLocationUpdates());
-    }
-
-    private void checkLocationPermission() {
-
-        boolean fineLocation = ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.ACCESS_FINE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED;
-
-        boolean coarseLocation = ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.ACCESS_COARSE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED;
-
-        if (fineLocation || coarseLocation) {
-            performPendingAction();
-        } else {
-            locationPermissionLauncher.launch(new String[]{
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION
-            });
-        }
-    }
-
-    private void performPendingAction() {
-
-        if (pendingAction == ACTION_GET) {
-            getMyLocation();
-        } else if (pendingAction == ACTION_START) {
-            startLocationUpdates();
-        }
+        btnStopUpdates.setOnClickListener(v -> stopUpdates());
     }
 
     private boolean hasLocationPermission() {
-
         return ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.ACCESS_FINE_LOCATION
+                this, Manifest.permission.ACCESS_FINE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
                 || ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.ACCESS_COARSE_LOCATION
+                this, Manifest.permission.ACCESS_COARSE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED;
     }
 
-    private void getMyLocation() {
-
+    @SuppressLint("MissingPermission")
+    private void getLocation() {
         if (!hasLocationPermission()) {
+            txtLocation.setText(
+                    getString(R.string.location_permission_denied)
+            );
             return;
         }
 
         txtLocation.setText("Getting location...");
 
         fusedLocationClient.getLastLocation()
-                .addOnSuccessListener(location -> {
-
+                .addOnSuccessListener(this, location -> {
                     if (location != null) {
-                        displayLocation(location);
+                        showLocation(location);
+
+                        // Speak coordinates
+                        speakCoordinates(location);
+
                     } else {
-
-                        CancellationTokenSource tokenSource =
-                                new CancellationTokenSource();
-
-                        fusedLocationClient.getCurrentLocation(
-                                Priority.PRIORITY_HIGH_ACCURACY,
-                                tokenSource.getToken()
-                        ).addOnSuccessListener(currentLocation -> {
-
-                            if (currentLocation != null) {
-                                displayLocation(currentLocation);
-                            } else {
-                                txtLocation.setText(
-                                        "Location unavailable. Please try again."
-                                );
-                            }
-
-                        }).addOnFailureListener(e ->
-                                txtLocation.setText(
-                                        "Error: " + e.getMessage()
-                                ));
+                        requestFreshLocation();
                     }
-
-                }).addOnFailureListener(e ->
-                        txtLocation.setText("Error: " + e.getMessage()));
+                })
+                .addOnFailureListener(this, error -> {
+                    Log.e(TAG, "Could not get last location", error);
+                    requestFreshLocation();
+                });
     }
 
-    private void createLocationCallback() {
-
-        locationCallback = new LocationCallback() {
-
-            @Override
-            public void onLocationResult(LocationResult locationResult) {
-                super.onLocationResult(locationResult);
-
-                if (locationResult == null) {
-                    return;
-                }
-
-                Location location = locationResult.getLastLocation();
-
-                if (location != null) {
-                    displayLocation(location);
-                }
-            }
-        };
-    }
-
-    private void startLocationUpdates() {
-
+    @SuppressLint("MissingPermission")
+    private void requestFreshLocation() {
         if (!hasLocationPermission()) {
+            txtLocation.setText(
+                    getString(R.string.location_permission_denied)
+            );
             return;
         }
 
-        LocationRequest locationRequest =
-                new LocationRequest.Builder(
-                        Priority.PRIORITY_HIGH_ACCURACY,
-                        5000
-                )
-                        .setMinUpdateIntervalMillis(2000)
-                        .build();
+        CancellationTokenSource tokenSource =
+                new CancellationTokenSource();
+
+        fusedLocationClient.getCurrentLocation(
+                Priority.PRIORITY_HIGH_ACCURACY,
+                tokenSource.getToken()
+        ).addOnSuccessListener(this, location -> {
+
+            if (location != null) {
+                showLocation(location);
+
+                // Speak coordinates
+                speakCoordinates(location);
+
+            } else {
+                txtLocation.setText(
+                        getString(R.string.location_not_available)
+                );
+            }
+
+        }).addOnFailureListener(this, error -> {
+            Log.e(TAG, "Could not get current location", error);
+
+            txtLocation.setText(
+                    getString(R.string.location_not_available)
+            );
+        });
+    }
+
+    // Speak latitude and longitude
+    private void speakCoordinates(Location location) {
+
+        if (tts != null && isTtsReady) {
+
+            String speech = String.format(
+                    Locale.US,
+                    "Your latitude is %.5f and your longitude is %.5f",
+                    location.getLatitude(),
+                    location.getLongitude()
+            );
+
+            tts.speak(
+                    speech,
+                    TextToSpeech.QUEUE_FLUSH,
+                    null,
+                    "location_coordinates"
+            );
+
+            Log.d(TAG, "Speaking coordinates: " + speech);
+        }
+    }
+
+
+    private void showLocation(Location location) {
+
+        // Create Colombo location
+        Location colombo = new Location("manual");
+
+        colombo.setLatitude(6.9271);
+        colombo.setLongitude(79.8612);
+
+        // Calculate distance in metres
+        float distanceInMeters = location.distanceTo(colombo);
+
+        // Convert metres into kilometres
+        float distanceInKm = distanceInMeters / 1000;
+
+        String result = String.format(
+                Locale.US,
+                "Lat: %.5f\nLon: %.5f\nAccuracy: %.0f m\nDistance to Colombo: %.2f km",
+                location.getLatitude(),
+                location.getLongitude(),
+                location.getAccuracy(),
+                distanceInKm
+        );
+
+        txtLocation.setText(result);
+
+        Log.d(TAG, result.replace('\n', ' '));
+    }
+
+
+    @SuppressLint("MissingPermission")
+    private void startUpdates() {
+        if (!hasLocationPermission()) {
+            txtLocation.setText(
+                    getString(R.string.location_permission_denied)
+            );
+            return;
+        }
+
+        locationRequest = new LocationRequest.Builder(
+                Priority.PRIORITY_HIGH_ACCURACY, 5000
+        ).setMinUpdateIntervalMillis(2000).build();
+
+        locationCallback = new LocationCallback() {
+            @Override
+            public void onLocationResult(LocationResult result) {
+                Location location = result.getLastLocation();
+
+                if (location != null) {
+                    showLocation(location);
+                }
+            }
+        };
 
         fusedLocationClient.requestLocationUpdates(
                 locationRequest,
                 locationCallback,
                 Looper.getMainLooper()
-        ).addOnSuccessListener(unused ->
-                txtLocation.setText("Live location updates started.")
-        ).addOnFailureListener(e ->
-                txtLocation.setText("Error: " + e.getMessage())
         );
+
+        txtLocation.setText(
+                getString(R.string.location_updates_started)
+        );
+
+        Log.d(TAG, "Location updates started");
     }
 
-    private void stopLocationUpdates() {
-
-        if (fusedLocationClient != null && locationCallback != null) {
-
+    private void stopUpdates() {
+        if (locationCallback != null) {
             fusedLocationClient.removeLocationUpdates(locationCallback);
+            locationCallback = null;
 
-            txtLocation.setText("Location updates stopped.");
-
-            Toast.makeText(this,
-                    "Location updates stopped",
-                    Toast.LENGTH_SHORT).show();
+            Log.d(TAG, "Location updates stopped");
         }
-    }
 
-    private void displayLocation(Location location) {
-
-        double latitude = location.getLatitude();
-        double longitude = location.getLongitude();
-
-        String locationText = String.format(
-                Locale.US,
-                "Latitude: %.6f\nLongitude: %.6f\nAccuracy: %.2f meters",
-                latitude,
-                longitude,
-                location.getAccuracy()
+        txtLocation.setText(
+                getString(R.string.location_updates_stopped)
         );
-
-        txtLocation.setText(locationText);
     }
 
     @Override
     protected void onStop() {
+        stopUpdates();
         super.onStop();
+    }
 
-        if (fusedLocationClient != null && locationCallback != null) {
-            fusedLocationClient.removeLocationUpdates(locationCallback);
+    @Override
+    protected void onDestroy() {
+
+        // Release Text-to-Speech resources
+        if (tts != null) {
+            tts.stop();
+            tts.shutdown();
+            tts = null;
+            isTtsReady = false;
         }
+
+        super.onDestroy();
     }
 }

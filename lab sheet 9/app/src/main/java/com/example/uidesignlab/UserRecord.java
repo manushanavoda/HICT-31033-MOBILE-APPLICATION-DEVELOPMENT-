@@ -1,9 +1,9 @@
 package com.example.uidesignlab;
 
 import androidx.annotation.NonNull;
+import androidx.room.ColumnInfo;
 import androidx.room.Entity;
 import androidx.room.PrimaryKey;
-import androidx.room.ColumnInfo;
 
 @Entity
 public class UserRecord {

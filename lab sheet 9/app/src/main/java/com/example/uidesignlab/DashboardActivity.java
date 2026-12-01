@@ -8,7 +8,6 @@ import android.widget.Toast;
 import android.widget.Button;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.net.Uri;
 import android.view.Menu;
 import android.view.MenuItem;
 
@@ -16,34 +15,56 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.Toolbar;
+
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
-import androidx.fragment.app.Fragment;
+
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentTransaction;
+import androidx.fragment.app.Fragment;
 
 import java.util.ArrayList;
 import java.util.List;
-
-import android.content.Intent;
-import android.view.MenuItem;
 
 public class DashboardActivity extends AppCompatActivity
         implements HeaderFragment.OnHeaderInteractionListener {
 
     private static final String TAG = "LifecycleTracker";
+
     private static final String STORAGE_TAG = "StorageLab";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-
         super.onCreate(savedInstanceState);
+
         setContentView(R.layout.activity_dashboard);
 
         Log.d(TAG, "Dashboard onCreate");
 
         Toolbar toolbar = findViewById(R.id.toolbar);
+
         setSupportActionBar(toolbar);
+
+        // Count Dashboard visits
+        if (savedInstanceState == null) {
+
+            SharedPreferences prefs = getPreferences(MODE_PRIVATE);
+
+            int visits = prefs.getInt("visit_count", 0) + 1;
+
+            SharedPreferences.Editor editor = prefs.edit();
+
+            editor.putInt("visit_count", visits);
+
+            boolean saved = editor.commit();
+
+            Log.d(STORAGE_TAG,
+                    "Visit count saved: " + saved + " (" + visits + ")");
+
+            Toast.makeText(this,
+                    getString(R.string.visit_count, visits),
+                    Toast.LENGTH_SHORT).show();
+        }
 
         setTitle(R.string.dashboard_title);
 
@@ -55,45 +76,15 @@ public class DashboardActivity extends AppCompatActivity
 
         TextView txtUserName = findViewById(R.id.txtUserName);
 
-        txtUserName.setText(
-                getString(R.string.hello_user, userName)
-        );
+        txtUserName.setText(getString(R.string.hello_user, userName));
 
-        // SharedPreferences visit counter
-        if (savedInstanceState == null) {
+        int userAge = getIntent().getIntExtra("USER_AGE", 0);
 
-            SharedPreferences prefs =
-                    getPreferences(MODE_PRIVATE);
+        TextView txtUserAge = findViewById(R.id.txtUserAge);
 
-            int visits = prefs.getInt("visit_count", 0) + 1;
+        txtUserAge.setText("Age: " + userAge);
 
-            SharedPreferences.Editor editor = prefs.edit();
-            editor.putInt("visit_count", visits);
-
-            boolean saved = editor.commit();
-
-            Log.d(STORAGE_TAG,
-                    "Visit count saved: " + saved + " (" + visits + ")");
-
-            Toast.makeText(
-                    this,
-                    getString(R.string.visit_count, visits),
-                    Toast.LENGTH_SHORT
-            ).show();
-        }
-
-        // Get user age
-        int age = getIntent().getIntExtra("USER_AGE", 0);
-
-        Toast.makeText(
-                this,
-                "Your age is " + age,
-                Toast.LENGTH_SHORT
-        ).show();
-
-        // RecyclerView
-        RecyclerView recyclerView =
-                findViewById(R.id.recyclerView);
+        RecyclerView recyclerView = findViewById(R.id.recyclerView);
 
         recyclerView.setLayoutManager(
                 new LinearLayoutManager(this)
@@ -113,76 +104,124 @@ public class DashboardActivity extends AppCompatActivity
         items.add("Adapter");
         items.add("RecyclerView");
         items.add("Menu");
-        items.add("Button");
-        items.add("TextView");
-        items.add("EditText");
+        items.add("Mobile Application Development");
+        items.add("Database Management");
+        items.add("Web Development");
 
-        MyAdapter myAdapter = new MyAdapter(items, item -> {
-            updateDetail(item);
-        });
+        MyAdapter myAdapter = new MyAdapter(items);
 
         recyclerView.setAdapter(myAdapter);
 
-        // Dial button
-        Button btnWebsite = findViewById(R.id.btnWebsite);
+        Button btnDialer = findViewById(R.id.btnDialer);
 
-        btnWebsite.setOnClickListener(v -> {
+        btnDialer.setOnClickListener(v -> {
 
-            Intent dialIntent =
-                    new Intent(Intent.ACTION_DIAL);
-
-            dialIntent.setData(
-                    Uri.parse("tel:0771442397")
-            );
+            Intent dialIntent = new Intent(Intent.ACTION_DIAL);
 
             startActivity(dialIntent);
+
         });
 
-        // Add DetailFragment
+        // Add DetailFragment at runtime (only the first time)
         if (savedInstanceState == null) {
 
-            FragmentManager fragmentManager =
-                    getSupportFragmentManager();
+            FragmentManager fragmentManager = getSupportFragmentManager();
 
             FragmentTransaction transaction =
                     fragmentManager.beginTransaction();
 
-            DetailFragment detailFrag =
-                    new DetailFragment();
+            DetailFragment detailFrag = new DetailFragment();
 
-            transaction.add(
-                    R.id.dynamic_fragment_container,
-                    detailFrag
-            );
+            transaction.add(R.id.dynamic_fragment_container, detailFrag);
 
             transaction.commit();
         }
     }
 
-    // Create toolbar menu
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
 
-        getMenuInflater().inflate(
-                R.menu.dashboard_menu,
-                menu
-        );
+        getMenuInflater().inflate(R.menu.dashboard_menu, menu);
 
         return true;
     }
 
-    // Handle menu clicks
     @Override
-    public boolean onOptionsItemSelected(
-            @NonNull MenuItem item) {
+    public boolean onOptionsItemSelected(@NonNull MenuItem item) {
 
         int id = item.getItemId();
 
+        // Open Saved Users screen
+        if (id == R.id.action_users) {
+
+            Intent intent = new Intent(
+                    DashboardActivity.this,
+                    UsersActivity.class
+            );
+
+            startActivity(intent);
+
+            return true;
+        }
+
+        // Open Cloud Users screen - Firebase
+        if (id == R.id.action_cloud) {
+
+            Intent intent = new Intent(
+                    DashboardActivity.this,
+                    CloudActivity.class
+            );
+
+            startActivity(intent);
+
+            return true;
+        }
+
+        // Open Notes screen
         if (id == R.id.action_notes) {
 
-            startActivity(
-                    new Intent(this, NotesActivity.class)
+            Intent intent = new Intent(this, NotesActivity.class);
+
+            startActivity(intent);
+
+            return true;
+        }
+
+        // Lab 09: Open Location screen
+        if (id == R.id.action_location) {
+            startActivity(new Intent(this, LocationActivity.class));
+            return true;
+        }
+
+        // Lab 09: Open Text-to-Speech screen
+        if (id == R.id.action_tts) {
+            startActivity(new Intent(this, TtsActivity.class));
+            return true;
+        }
+
+        // Lab 09: Open Alarm screen
+        if (id == R.id.action_alarm) {
+            startActivity(new Intent(this, AlarmActivity.class));
+            return true;
+        }
+
+        // Open Background Work screen - Lab 08
+        if (id == R.id.action_background) {
+
+            Intent intent = new Intent(
+                    DashboardActivity.this,
+                    BackgroundActivity.class
             );
+
+            startActivity(intent);
+
+            return true;
+        }
+
+        if (id == R.id.action_settings) {
+
+            Toast.makeText(this, "Settings clicked",
+                    Toast.LENGTH_SHORT).show();
 
             return true;
 
@@ -193,16 +232,9 @@ public class DashboardActivity extends AppCompatActivity
                     .setMessage("Are you sure you want to log out?")
                     .setPositiveButton("Yes", (dialog, which) -> {
 
-                        // Clear Remember Me data
-                        getSharedPreferences(
-                                MainActivity.PREFS_NAME,
-                                MODE_PRIVATE
-                        ).edit().clear().apply();
-
-                        // Reset visit counter
-                        getPreferences(MODE_PRIVATE)
+                        getSharedPreferences(MainActivity.PREFS_NAME, MODE_PRIVATE)
                                 .edit()
-                                .remove("visit_count")
+                                .clear()
                                 .apply();
 
                         finish();
@@ -216,26 +248,22 @@ public class DashboardActivity extends AppCompatActivity
 
             new AlertDialog.Builder(this)
                     .setTitle("About")
-                    .setMessage(
-                            "This is my Lab 03 Android Application."
-                    )
-                    .setPositiveButton("OK", null)
+                    .setMessage("This is my Mobile Application Development Lab 03 app.")
+                    .setPositiveButton("OK", (dialog, which) -> dialog.dismiss())
                     .show();
 
             return true;
 
         } else if (id == R.id.action_swap) {
 
-            Fragment current =
-                    getSupportFragmentManager()
-                            .findFragmentById(
-                                    R.id.dynamic_fragment_container
-                            );
+            // Find the currently displayed Fragment
+            Fragment current = getSupportFragmentManager()
+                    .findFragmentById(R.id.dynamic_fragment_container);
 
             FragmentTransaction transaction =
-                    getSupportFragmentManager()
-                            .beginTransaction();
+                    getSupportFragmentManager().beginTransaction();
 
+            // Swap DetailFragment and InfoFragment
             if (current instanceof DetailFragment) {
 
                 transaction.replace(
@@ -251,66 +279,26 @@ public class DashboardActivity extends AppCompatActivity
                 );
             }
 
-            transaction.addToBackStack(null);
             transaction.commit();
 
-            return true;
-
-        } else if (id == R.id.action_users) {
-
-            Intent intent = new Intent(
-                    DashboardActivity.this,
-                    UsersActivity.class
-            );
-
-            startActivity(intent);
-
-            return true;
-
-        } else if (id == R.id.action_cloud) {
-
-            // Open Firebase Cloud Users screen
-            Intent intent = new Intent(
-                    DashboardActivity.this,
-                    CloudActivity.class
-            );
-
-            startActivity(intent);
-
-            return true;
-        }else if(id == R.id.action_background){
-            Intent intent = new Intent(
-                    DashboardActivity.this,
-                    BackgroundActivity.class
-            );
-            startActivity(intent);
             return true;
         }
 
         return super.onOptionsItemSelected(item);
     }
 
-    // HeaderFragment callback
+    // Receive message from HeaderFragment
     @Override
     public void onButtonClicked(String data) {
 
         updateDetail(data);
     }
 
-    @Override
-    public void onClearButtonClicked() {
-
-        updateDetail(getString(R.string.detail_default));
-    }
-
-    // Update DetailFragment
+    // Update DetailFragment TextView
     private void updateDetail(String text) {
 
-        Fragment current =
-                getSupportFragmentManager()
-                        .findFragmentById(
-                                R.id.dynamic_fragment_container
-                        );
+        Fragment current = getSupportFragmentManager()
+                .findFragmentById(R.id.dynamic_fragment_container);
 
         if (current instanceof DetailFragment) {
 
@@ -318,25 +306,23 @@ public class DashboardActivity extends AppCompatActivity
 
         } else {
 
-            Toast.makeText(
-                    this,
+            Toast.makeText(this,
                     "Detail area is not showing",
-                    Toast.LENGTH_SHORT
-            ).show();
+                    Toast.LENGTH_SHORT).show();
         }
     }
 
     @Override
     protected void onResume() {
-
         super.onResume();
+
         Log.d(TAG, "Dashboard onResume");
     }
 
     @Override
     protected void onDestroy() {
-
         super.onDestroy();
+
         Log.d(TAG, "Dashboard onDestroy");
     }
 }

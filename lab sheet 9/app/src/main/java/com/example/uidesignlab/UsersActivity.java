@@ -4,271 +4,221 @@ package com.example.uidesignlab;
 import android.os.Bundle;
 import android.util.Log;
 import android.widget.Button;
-import android.widget.Toast;
-import android.content.ContentResolver;
-import android.database.Cursor;
-import android.provider.ContactsContract;
-import android.Manifest;
-import android.content.pm.PackageManager;
+import android.content.ContentValues;
+import android.content.ContentUris;
+import android.net.Uri;
 
-import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.app.ActivityCompat;
-import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.List;
-import android.database.Cursor;
-import android.net.Uri;
-import android.widget.TextView;
 
 public class UsersActivity extends AppCompatActivity {
 
-    private RecyclerView recyclerViewUsers;
-    private UserAdapter userAdapter;
-
-    private static final int CONTACT_PERMISSION_CODE = 100;
+    RecyclerView recyclerView;
+    UserAdapter adapter;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_users);
 
-        recyclerViewUsers = findViewById(R.id.recyclerViewUsers);
+        // Connect RecyclerView
+        recyclerView = findViewById(R.id.recyclerViewUsers);
 
-        recyclerViewUsers.setLayoutManager(
-                new LinearLayoutManager(this)
-        );
+        // Display users vertically
+        recyclerView.setLayoutManager(new LinearLayoutManager(this));
 
-        userAdapter = new UserAdapter(user -> {
+        // Create adapter with click listener
+        adapter = new UserAdapter(user -> {
 
+            // Delete selected user in background thread
             AppDatabase.databaseExecutor.execute(() -> {
 
-                AppDatabase.getInstance(getApplicationContext())
-                        .userDao()
-                        .delete(user);
+                AppDatabase db =
+                        AppDatabase.getInstance(getApplicationContext());
 
-                runOnUiThread(this::loadUsers);
+                // Delete selected user
+                db.userDao().delete(user);
+
+                Log.d("RoomLab", "Deleted user: " + user.name
+                        + ", id = " + user.id);
+
+                // Refresh users list
+                loadUsers();
 
             });
 
         });
-        recyclerViewUsers.setAdapter(userAdapter);
 
-        // Add John
+        // Connect adapter with RecyclerView
+        recyclerView.setAdapter(adapter);
+
+        // Add John button
         Button btnAddJohn = findViewById(R.id.btnAddJohn);
 
         btnAddJohn.setOnClickListener(v -> {
 
+            // Insert John in background thread
             AppDatabase.databaseExecutor.execute(() -> {
 
-                AppDatabase.getInstance(getApplicationContext())
-                        .userDao()
-                        .insert(new UserRecord("John"));
+                AppDatabase db =
+                        AppDatabase.getInstance(getApplicationContext());
 
-                runOnUiThread(this::loadUsers);
+                long insertedId =
+                        db.userDao().insert(new UserRecord("John"));
+
+                Log.d("RoomLab", "Added John, id = " + insertedId);
+
+                // Refresh users list
+                loadUsers();
+
             });
+
         });
 
-        // Clear All
+        // Clear All button
         Button btnClearAll = findViewById(R.id.btnClearAll);
 
         btnClearAll.setOnClickListener(v -> {
 
+            // Delete all users in background thread
             AppDatabase.databaseExecutor.execute(() -> {
 
-                AppDatabase.getInstance(getApplicationContext())
-                        .userDao()
-                        .deleteAll();
+                AppDatabase db =
+                        AppDatabase.getInstance(getApplicationContext());
 
-                runOnUiThread(this::loadUsers);
+                // Delete all records
+                int deletedCount = db.userDao().deleteAll();
+
+                Log.d("RoomLab", "Deleted " + deletedCount + " users");
+
+                // Refresh RecyclerView
+                loadUsers();
+
             });
+
         });
 
-        // Read Provider
+
+// Read Provider button
         Button btnReadProvider = findViewById(R.id.btnReadProvider);
 
         btnReadProvider.setOnClickListener(v -> {
 
-            if (ContextCompat.checkSelfPermission(
-                    this,
-                    Manifest.permission.READ_CONTACTS
-            ) != PackageManager.PERMISSION_GRANTED) {
+            // Read data through ContentResolver in background thread
+            AppDatabase.databaseExecutor.execute(() -> {
 
-                ActivityCompat.requestPermissions(
-                        this,
-                        new String[]{Manifest.permission.READ_CONTACTS},
-                        CONTACT_PERMISSION_CODE
-                );
+                Uri usersUri = UserProvider.CONTENT_URI;
 
-            } else {
-                readContacts();
-            }
-        });
-    }
+                try (android.database.Cursor cursor =
+                             getContentResolver().query(
+                                     usersUri,
+                                     null,
+                                     null,
+                                     null,
+                                     null
+                             )) {
 
-    // Load database users
+                    if (cursor != null) {
 
-    private void loadUsers() {
+                        Log.d("RoomLab", "Provider read successful");
 
-        AppDatabase.databaseExecutor.execute(() -> {
+                        while (cursor.moveToNext()) {
 
-            List<UserRecord> users =
-                    AppDatabase.getInstance(getApplicationContext())
-                            .userDao()
-                            .getAll();
+                            int id = cursor.getInt(
+                                    cursor.getColumnIndexOrThrow("id"));
 
-            runOnUiThread(() -> {
-                userAdapter.setUsers(users);
+                            String name = cursor.getString(
+                                    cursor.getColumnIndexOrThrow("name"));
+
+                            Log.d("RoomLab",
+                                    "Provider User: id = " + id
+                                            + ", name = " + name);
+                        }
+
+                    } else {
+
+                        Log.d("RoomLab", "Provider returned null cursor");
+                    }
+
+                } catch (Exception e) {
+
+                    Log.e("RoomLab", "Provider read failed", e);
+                }
+
             });
 
-            Log.d("RoomLab", "Users loaded: " + users.size());
         });
-    }
 
 
-    // Read Android Contacts Provider
-    private void readContacts() {
+        // Test Update button
+        Button btnTestUpdate = findViewById(R.id.btnTestUpdate);
 
-        StringBuilder contactList = new StringBuilder();
+        btnTestUpdate.setOnClickListener(v -> {
 
-        ContentResolver resolver = getContentResolver();
+            // Update user using ContentResolver in background thread
+            AppDatabase.databaseExecutor.execute(() -> {
 
-        try (Cursor cursor = resolver.query(
-                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                new String[]{
-                        ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                        ContactsContract.CommonDataKinds.Phone.NUMBER
-                },
-                null,
-                null,
-                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC"
-        )) {
+                // Create URI for user with ID 32
+                Uri userUri =
+                        ContentUris.withAppendedId(UserProvider.CONTENT_URI, 32);
 
-            if (cursor != null && cursor.moveToFirst()) {
+                // Create ContentValues
+                ContentValues values = new ContentValues();
 
-                do {
+                // Set the new user name
+                values.put("name", "Alice Perera");
 
-                    String name = cursor.getString(0);
-                    String phone = cursor.getString(1);
+                // Update user through ContentResolver
+                int updatedRows =
+                        getContentResolver().update(
+                                userUri,
+                                values,
+                                null,
+                                null
+                        );
 
-                    contactList.append(name)
-                            .append(" - ")
-                            .append(phone)
-                            .append("\n");
+                Log.d("RoomLab", "Updated rows = " + updatedRows);
 
-                } while (cursor.moveToNext());
+                // Refresh RecyclerView
+                loadUsers();
 
-                new androidx.appcompat.app.AlertDialog.Builder(this)
-                        .setTitle("Phone Contacts")
-                        .setMessage(contactList.toString())
-                        .setPositiveButton("OK", null)
-                        .show();
+            });
 
-            } else {
+        });
 
-                Toast.makeText(
-                        this,
-                        "No contacts found",
-                        Toast.LENGTH_SHORT
-                ).show();
-            }
-
-        } catch (Exception e) {
-
-            Log.e("ContactsProvider", "Error reading contacts", e);
-
-            Toast.makeText(
-                    this,
-                    "Unable to read contacts",
-                    Toast.LENGTH_SHORT
-            ).show();
-        }
-    }
-
-    // Permission result
-    @Override
-    public void onRequestPermissionsResult(
-            int requestCode,
-            @NonNull String[] permissions,
-            @NonNull int[] grantResults
-    ) {
-
-        super.onRequestPermissionsResult(
-                requestCode,
-                permissions,
-                grantResults
-        );
-
-        if (requestCode == CONTACT_PERMISSION_CODE) {
-
-            if (grantResults.length > 0 &&
-                    grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-
-                readContacts();
-
-            } else {
-
-                Toast.makeText(
-                        this,
-                        "Contacts permission denied",
-                        Toast.LENGTH_SHORT
-                ).show();
-            }
-        }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
 
+        // Refresh users list whenever this screen opens
         loadUsers();
-
-        readUsersFromProvider();
     }
 
-    private void readUsersFromProvider() {
+    private void loadUsers() {
 
+        // Read users from database in background thread
         AppDatabase.databaseExecutor.execute(() -> {
 
-            Uri uri = UserProvider.CONTENT_URI;
+            // Get users from Room Database
+            List<UserRecord> users =
+                    AppDatabase.getInstance(getApplicationContext())
+                            .userDao()
+                            .getAll();
 
-            try (Cursor cursor = getContentResolver().query(
-                    uri,
-                    null,
-                    null,
-                    null,
-                    "id DESC"
-            )) {
+            // Update RecyclerView on main thread
+            runOnUiThread(() -> {
 
-                if (cursor != null) {
+                adapter.setUsers(users);
 
-                    while (cursor.moveToNext()) {
+                Log.d("RoomLab", "Loaded " + users.size() + " users");
 
-                        int id = cursor.getInt(
-                                cursor.getColumnIndexOrThrow("id")
-                        );
+            });
 
-                        String name = cursor.getString(
-                                cursor.getColumnIndexOrThrow("name")
-                        );
-
-                        Log.d("ContentProvider",
-                                "ID: " + id + ", Name: " + name);
-                    }
-
-                    Log.d("ContentProvider",
-                            "Users read successfully");
-
-                }
-
-            } catch (Exception e) {
-
-                Log.e("ContentProvider",
-                        "Error reading users", e);
-            }
         });
     }
-
 }

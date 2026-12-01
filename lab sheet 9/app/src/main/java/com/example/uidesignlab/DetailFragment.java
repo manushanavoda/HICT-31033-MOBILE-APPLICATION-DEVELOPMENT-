@@ -1,3 +1,4 @@
+
 package com.example.uidesignlab;
 
 import android.os.Bundle;
@@ -19,23 +20,17 @@ public class DetailFragment extends Fragment {
     }
 
     @Override
-    public View onCreateView(
-            @NonNull LayoutInflater inflater,
-            @Nullable ViewGroup container,
-            @Nullable Bundle savedInstanceState) {
+    public View onCreateView(@NonNull LayoutInflater inflater,
+                             @Nullable ViewGroup container,
+                             @Nullable Bundle savedInstanceState) {
 
-        View view = inflater.inflate(
-                R.layout.fragment_detail,
-                container,
-                false
-        );
+        View view = inflater.inflate(R.layout.fragment_detail, container, false);
 
         txtDetail = view.findViewById(R.id.txtDetail);
 
         return view;
     }
 
-    // Activity calls this method to change the text
     public void updateTextView(String text) {
 
         if (txtDetail != null) {
@@ -45,9 +40,7 @@ public class DetailFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
-
         super.onDestroyView();
-
         txtDetail = null;
     }
 }

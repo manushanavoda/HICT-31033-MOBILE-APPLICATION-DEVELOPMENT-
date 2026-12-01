@@ -1,6 +1,8 @@
 
 plugins {
     alias(libs.plugins.android.application)
+
+    // Google Services plugin
     id("com.google.gms.google-services")
 }
 
@@ -35,7 +37,6 @@ android {
 }
 
 dependencies {
-
     implementation(libs.appcompat)
     implementation(libs.material)
     implementation(libs.activity)
@@ -45,14 +46,16 @@ dependencies {
     androidTestImplementation(libs.ext.junit)
     androidTestImplementation(libs.espresso.core)
 
-    implementation("androidx.recyclerview:recyclerview:1.3.2")
-
+    // Room Database
     implementation("androidx.room:room-runtime:2.6.1")
     annotationProcessor("androidx.room:room-compiler:2.6.1")
 
-    implementation(platform("com.google.firebase:firebase-bom:34.17.0"))
+    // Firebase BoM
+    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+
+    // Firebase Realtime Database
     implementation("com.google.firebase:firebase-database")
 
-    // Lab 09 - Location Library
+    // Lab 09: Fused Location Provider
     implementation("com.google.android.gms:play-services-location:21.3.0")
 }

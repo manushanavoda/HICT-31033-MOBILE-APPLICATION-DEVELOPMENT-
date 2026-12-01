@@ -16,22 +16,25 @@ public class UserAdapter extends RecyclerView.Adapter<UserAdapter.UserViewHolder
 
     private List<UserRecord> users = new ArrayList<>();
 
-    // Interface for click listener
+    // Interface to communicate with UsersActivity
     public interface OnUserClickListener {
         void onUserClick(UserRecord user);
     }
 
     private OnUserClickListener listener;
 
+    // Constructor
     public UserAdapter(OnUserClickListener listener) {
         this.listener = listener;
     }
 
+    // Store new user list
     public void setUsers(List<UserRecord> newUsers) {
-        users = new ArrayList<>(newUsers);
+        users = newUsers;
         notifyDataSetChanged();
     }
 
+    // ViewHolder class
     public static class UserViewHolder extends RecyclerView.ViewHolder {
 
         TextView txtItem;
@@ -43,6 +46,7 @@ public class UserAdapter extends RecyclerView.Adapter<UserAdapter.UserViewHolder
         }
     }
 
+    // Create a new row
     @NonNull
     @Override
     public UserViewHolder onCreateViewHolder(
@@ -54,6 +58,7 @@ public class UserAdapter extends RecyclerView.Adapter<UserAdapter.UserViewHolder
         return new UserViewHolder(view);
     }
 
+    // Display user data and handle row click
     @Override
     public void onBindViewHolder(
             @NonNull UserViewHolder holder, int position) {
@@ -62,16 +67,15 @@ public class UserAdapter extends RecyclerView.Adapter<UserAdapter.UserViewHolder
 
         holder.txtItem.setText(user.id + ". " + user.name);
 
-        // Delete user when row is clicked
+        // Detect row click
         holder.itemView.setOnClickListener(v -> {
-
             if (listener != null) {
                 listener.onUserClick(user);
             }
-
         });
     }
 
+    // Return number of users
     @Override
     public int getItemCount() {
         return users.size();

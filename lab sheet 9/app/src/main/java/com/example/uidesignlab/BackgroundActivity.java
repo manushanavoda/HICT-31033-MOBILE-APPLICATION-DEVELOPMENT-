@@ -1,6 +1,7 @@
 
 package com.example.uidesignlab;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -9,9 +10,12 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.ProgressBar;
 import android.widget.TextView;
-import android.content.Intent;
 
+import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import java.lang.ref.WeakReference;
 import java.util.concurrent.ExecutorService;
@@ -21,161 +25,167 @@ public class BackgroundActivity extends AppCompatActivity {
 
     private static final String TAG = "BackgroundLab";
 
-    private TextView txtStatus;
-    private ProgressBar progressBar;
+    // UI components
     private Button btnStartHeavy;
-    private Button btnFreezeUi;
+    private ProgressBar progressBar;
+    private TextView txtStatus;
 
+    // Background worker thread
     private final ExecutorService executor =
             Executors.newSingleThreadExecutor();
 
+    // Handler to update the UI from the main thread
     private final Handler mainHandler =
             new Handler(Looper.getMainLooper());
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        EdgeToEdge.enable(this);
+
         setContentView(R.layout.activity_background);
 
-        txtStatus = findViewById(R.id.txtStatus);
-        progressBar = findViewById(R.id.progressBar);
+        ViewCompat.setOnApplyWindowInsetsListener(
+                findViewById(R.id.main), (v, insets) -> {
 
+                    Insets systemBars = insets.getInsets(
+                            WindowInsetsCompat.Type.systemBars()
+                    );
+
+                    v.setPadding(
+                            systemBars.left,
+                            systemBars.top,
+                            systemBars.right,
+                            systemBars.bottom
+                    );
+
+                    return insets;
+                }
+        );
+
+        // Connect XML components with Java
         btnStartHeavy = findViewById(R.id.btnStartHeavy);
-        btnFreezeUi = findViewById(R.id.btnFreezeUi);
 
-        btnFreezeUi.setOnClickListener(v -> freezeTheUi());
-
-        btnStartHeavy.setOnClickListener(v -> startHeavyTask());
-
+        Button btnFreezeUi = findViewById(R.id.btnFreezeUi);
 
         Button btnStartService = findViewById(R.id.btnStartService);
 
-        btnStartService.setOnClickListener(v -> {
-
-            Intent intent = new Intent(
-                    BackgroundActivity.this,
-                    DownloadService.class
-            );
-
-            intent.putExtra("FILE_NAME", "maternal_health_report.pdf");
-
-            startService(intent);
-        });
-
-
-
         Button btnStopService = findViewById(R.id.btnStopService);
 
-        btnStopService.setOnClickListener(v -> {
-
-            Intent intent = new Intent(
-                    BackgroundActivity.this,
-                    DownloadService.class
-            );
-
-            stopService(intent);
-        });
-
-
-
-
         Button btnStartLeaky = findViewById(R.id.btnStartLeaky);
-        btnStartLeaky.setOnClickListener(v -> startLeakyTask());
 
-        Button btnStartSafe = findViewById(R.id.btnStartSafe);
-        btnStartSafe.setOnClickListener(v -> startSafeTask());
+        progressBar = findViewById(R.id.progressBar);
+
+        txtStatus = findViewById(R.id.txtStatus);
+
+        // Start Heavy Task button
+        btnStartHeavy.setOnClickListener(v -> startHeavyTask());
+
+        // Freeze UI button
+        btnFreezeUi.setOnClickListener(v -> freezeTheUi());
+
+        // Start Download Service button
+        btnStartService.setOnClickListener(v -> startDownloadService());
+
+        // Stop Download Service button
+        btnStopService.setOnClickListener(v -> stopDownloadService());
+
+        // Start Leaky Task button - now uses SafeTask
+        btnStartLeaky.setOnClickListener(v -> startSafeTask());
     }
 
+    // BAD EXAMPLE: Run slow work on the Main Thread
     private void freezeTheUi() {
 
-        Log.d(TAG, "Freeze UI Thread: "
+        Log.d(TAG, "Freeze button thread: "
                 + Thread.currentThread().getName());
 
-        txtStatus.setText("UI is freezing... Please wait!");
+        txtStatus.setText("Freezing UI...");
 
         try {
             Thread.sleep(8000);
+
         } catch (InterruptedException e) {
+
             Thread.currentThread().interrupt();
         }
 
         txtStatus.setText("Done (the screen was frozen)");
 
-        Log.d(TAG, "Freeze UI completed");
+        Log.d(TAG, "Freeze UI task completed");
     }
 
-    // TASK 1: Lambda Expressions
-
+    // GOOD EXAMPLE: Run CPU-heavy work on a Background Thread
+    // Lambda expressions + Prime Number Calculation
     private void startHeavyTask() {
 
+        // Disable button while task is running
         btnStartHeavy.setEnabled(false);
 
+        // Reset and show progress bar
         progressBar.setProgress(0);
+
         progressBar.setVisibility(View.VISIBLE);
 
-        txtStatus.setText("Calculating prime numbers...");
+        txtStatus.setText("Working...");
 
+        // Execute task on background thread using Lambda
         executor.execute(() -> {
 
-            Log.d(TAG, "Calculation Thread: "
+            Log.d(TAG, "Heavy task thread: "
                     + Thread.currentThread().getName());
 
-            long totalPrimeSum = 0;
-            int primeCount = 0;
+            // Perform five steps
+            for (int i = 1; i <= 5; i++) {
 
-            int limit = 400000;
+                // Calculate the sum of prime numbers below 400000
+                long primeSum = 0;
 
-            for (int number = 2; number < limit; number++) {
+                for (int n = 2; n < 400000; n++) {
 
-                boolean isPrime = true;
+                    boolean isPrime = true;
 
-                for (int divisor = 2;
-                     divisor * divisor <= number;
-                     divisor++) {
+                    for (int d = 2; d * d <= n; d++) {
 
-                    if (number % divisor == 0) {
-                        isPrime = false;
-                        break;
+                        if (n % d == 0) {
+
+                            isPrime = false;
+
+                            break;
+                        }
+                    }
+
+                    if (isPrime) {
+
+                        primeSum += n;
                     }
                 }
 
-                if (isPrime) {
-                    totalPrimeSum += number;
-                    primeCount++;
-                }
+                // Log calculation result
+                Log.d(TAG, "Step " + i
+                        + " - Sum of prime numbers: " + primeSum);
 
-                if (number % 10000 == 0) {
+                final int step = i;
 
-                    final int progress =
-                            (number * 100) / limit;
+                // Send UI update to Main Thread using Lambda
+                mainHandler.post(() -> {
 
-                    mainHandler.post(() -> {
+                    progressBar.setProgress(step);
 
-                        progressBar.setProgress(progress);
-
-                        txtStatus.setText(
-                                "Calculating: " + progress + "%"
-                        );
-                    });
-                }
+                    txtStatus.setText(
+                            "Working... " + step + "/5"
+                    );
+                });
             }
 
-            final long finalSum = totalPrimeSum;
-            final int finalCount = primeCount;
-
-            Log.d(TAG, "Prime Calculation Completed");
-            Log.d(TAG, "Prime Count: " + finalCount);
-            Log.d(TAG, "Prime Sum: " + finalSum);
-
+            // Update UI after task completion using Lambda
             mainHandler.post(() -> {
 
                 txtStatus.setText(
-                        "Calculation Completed!\n"
-                                + "Prime Count: " + finalCount
-                                + "\nPrime Sum: " + finalSum
+                        "Task Completed Successfully!"
                 );
 
-                progressBar.setProgress(100);
                 progressBar.setVisibility(View.GONE);
 
                 btnStartHeavy.setEnabled(true);
@@ -183,52 +193,84 @@ public class BackgroundActivity extends AppCompatActivity {
         });
     }
 
+    // Start Download Service using an Explicit Intent
+    private void startDownloadService() {
 
-    // LEAKY TASK
+        Intent intent = new Intent(
+                BackgroundActivity.this,
+                DownloadService.class
+        );
+
+        // Send file name to DownloadService
+        intent.putExtra("file_name", "lecture_notes.pdf");
+
+        startService(intent);
+
+        Log.d(TAG, "Download Service start requested");
+        Log.d(TAG, "File name sent: lecture_notes.pdf");
+    }
+
+    // Stop Download Service
+    private void stopDownloadService() {
+
+        Intent intent = new Intent(
+                BackgroundActivity.this,
+                DownloadService.class
+        );
+
+        boolean stopped = stopService(intent);
+
+        if (stopped) {
+
+            Log.d(TAG, "Stop Service request successful");
+
+        } else {
+
+            Log.d(TAG, "Download Service is not running");
+        }
+    }
+
+    // LEAKY: An anonymous Runnable that uses BackgroundActivity.this
     private void startLeakyTask() {
 
         txtStatus.setText("Leaky task started");
 
-        executor.execute(() -> {
+        executor.execute(new Runnable() {
 
-            for (int i = 1; i <= 120; i++) {
+            @Override
+            public void run() {
 
-                try {
-                    Thread.sleep(1000);
+                for (int i = 1; i <= 120; i++) {
 
-                } catch (InterruptedException e) {
-                    Log.d(TAG, "Leaky task was interrupted: stop");
-                    Thread.currentThread().interrupt();
-                    return;
-                }
+                    try {
 
-                if (i % 10 == 0) {
+                        Thread.sleep(1000);
 
-                    Log.d(TAG, "Leaky task alive, activity id = "
-                            + System.identityHashCode(
-                            BackgroundActivity.this
-                    ));
+                    } catch (InterruptedException e) {
+
+                        Log.d(TAG, "Leaky task was interrupted: stop");
+
+                        return;
+                    }
+
+                    if (i % 10 == 0) {
+
+                        // BackgroundActivity.this keeps the Activity reference
+                        Log.d(TAG, "Leaky task alive, activity id = "
+                                + System.identityHashCode(BackgroundActivity.this));
+                    }
                 }
             }
         });
     }
 
-    // SAFE TASK
-    private void startSafeTask() {
-
-        txtStatus.setText("Safe task started");
-
-        SafeTask safeTask = new SafeTask(this);
-
-        executor.execute(safeTask);
-    }
-
-    // STATIC CLASS WITH WEAKREFERENCE
+    // SAFE: Static class with WeakReference
     private static class SafeTask implements Runnable {
 
         private final WeakReference<BackgroundActivity> activityRef;
 
         SafeTask(BackgroundActivity activity) {
+
             this.activityRef = new WeakReference<>(activity);
         }
 
@@ -238,21 +280,25 @@ public class BackgroundActivity extends AppCompatActivity {
             for (int i = 1; i <= 120; i++) {
 
                 try {
+
                     Thread.sleep(1000);
 
                 } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
+
                     return;
                 }
 
                 BackgroundActivity activity = activityRef.get();
 
                 if (activity == null || activity.isDestroyed()) {
+
                     Log.d(TAG, "Safe task: the screen is gone, stop work");
+
                     return;
                 }
 
                 if (i % 10 == 0) {
+
                     Log.d(TAG, "Safe task alive, activity id = "
                             + System.identityHashCode(activity));
                 }
@@ -260,15 +306,21 @@ public class BackgroundActivity extends AppCompatActivity {
         }
     }
 
+    // Start Safe Task
+    private void startSafeTask() {
+
+        txtStatus.setText("Safe task started");
+
+        executor.execute(new SafeTask(this));
+    }
+
     @Override
     protected void onDestroy() {
+        super.onDestroy();
 
-        Log.d(TAG, "BackgroundActivity onDestroy");
-
+        // Stop running and pending background tasks
         executor.shutdownNow();
 
-        mainHandler.removeCallbacksAndMessages(null);
-
-        super.onDestroy();
+        Log.d(TAG, "BackgroundActivity onDestroy");
     }
 }

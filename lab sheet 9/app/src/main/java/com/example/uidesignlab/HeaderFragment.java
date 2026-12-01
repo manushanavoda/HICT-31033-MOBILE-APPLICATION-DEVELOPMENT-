@@ -1,3 +1,4 @@
+
 package com.example.uidesignlab;
 
 import android.content.Context;
@@ -18,44 +19,36 @@ public class HeaderFragment extends Fragment {
 
     // Interface
     public interface OnHeaderInteractionListener {
-
         void onButtonClicked(String data);
-
-        void onClearButtonClicked();
-
     }
 
+    // Interface reference
     private OnHeaderInteractionListener mListener;
 
     public HeaderFragment() {
-        // Empty constructor
     }
 
     @Override
     public void onAttach(@NonNull Context context) {
-
         super.onAttach(context);
 
         Log.d(TAG, "Header onAttach");
 
+        // Check whether Activity implements the interface
         if (context instanceof OnHeaderInteractionListener) {
-
-            mListener =
-                    (OnHeaderInteractionListener) context;
-
+            mListener = (OnHeaderInteractionListener) context;
         } else {
-
             throw new RuntimeException(
-                    context + " must implement OnHeaderInteractionListener"
+                    context.toString()
+                            + " must implement OnHeaderInteractionListener"
             );
         }
     }
 
     @Override
-    public View onCreateView(
-            @NonNull LayoutInflater inflater,
-            @Nullable ViewGroup container,
-            @Nullable Bundle savedInstanceState) {
+    public View onCreateView(@NonNull LayoutInflater inflater,
+                             @Nullable ViewGroup container,
+                             @Nullable Bundle savedInstanceState) {
 
         Log.d(TAG, "Header onCreateView");
 
@@ -65,23 +58,23 @@ public class HeaderFragment extends Fragment {
                 false
         );
 
+        // Find Button
         Button btnHeader = view.findViewById(R.id.btnHeader);
 
-        btnHeader.setOnClickListener(v ->
-                mListener.onButtonClicked("Hello from Header!")
-        );
-        Button btnClear = view.findViewById(R.id.btnClear);
+        // Button click event
+        btnHeader.setOnClickListener(v -> {
 
-        btnClear.setOnClickListener(v ->
-                mListener.onClearButtonClicked()
-        );
+            if (mListener != null) {
+                mListener.onButtonClicked("Hello from Header!");
+            }
+
+        });
 
         return view;
     }
 
     @Override
     public void onDestroyView() {
-
         super.onDestroyView();
 
         Log.d(TAG, "Header onDestroyView");
@@ -89,7 +82,6 @@ public class HeaderFragment extends Fragment {
 
     @Override
     public void onDetach() {
-
         super.onDetach();
 
         mListener = null;

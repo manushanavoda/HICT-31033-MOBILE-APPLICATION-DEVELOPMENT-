@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.READ_CONTACTS" /> <!-- Lab 09: Location Permissions -->
+    <!-- Lab 09: Location -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Lab 09: Notifications and exact alarms -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Task 05: receive the system broadcast after the device restarts -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <permission
         android:name="com.example.uidesignlab.permission.READ_USERS"
@@ -20,44 +24,60 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.UIDesignLab">
-        <activity
-            android:name=".LocationActivity"
-            android:exported="false" />
-        <activity
-            android:name=".BackgroundActivity"
-            android:exported="false" />
-        <activity
-            android:name=".CloudActivity"
-            android:exported="false" />
-        <activity
-            android:name=".UsersActivity"
-            android:exported="false" />
-        <activity
-            android:name=".NotesActivity"
-            android:exported="false" />
-        <activity
-            android:name=".DashboardActivity"
-            android:exported="false" />
-        <activity
-            android:name=".MainActivity"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
 
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
-
+        <!-- Lab 08: Download Service -->
         <service
             android:name=".DownloadService"
             android:enabled="true"
             android:exported="false" />
+
+        <!-- Lab 09 screens -->
+        <activity android:name=".LocationActivity" android:exported="false" />
+        <activity android:name=".TtsActivity" android:exported="false" />
+        <activity android:name=".AlarmActivity" android:exported="false" />
+
+        <!-- Lab 09 alarm notification receiver -->
+        <receiver
+            android:name=".AlarmReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <!-- Task 05: restore saved alarms after device reboot -->
+        <receiver
+            android:name=".BootReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <activity android:name=".BackgroundActivity" android:exported="false" />
+        <activity android:name=".CloudActivity" android:exported="false" />
+        <activity android:name=".UsersActivity" android:exported="false" />
+        <activity android:name=".NotesActivity" android:exported="false" />
+        <activity android:name=".DashboardActivity" android:exported="false" />
+
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
 
         <provider
             android:name=".UserProvider"
             android:authorities="com.example.uidesignlab.provider"
             android:exported="true"
             android:readPermission="com.example.uidesignlab.permission.READ_USERS" />
+
     </application>
+
+    <!-- Lab 09: allow the app to discover a Text-to-Speech engine -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
 
 </manifest>

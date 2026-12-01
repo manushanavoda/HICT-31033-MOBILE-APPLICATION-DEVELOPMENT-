@@ -1,4 +1,3 @@
-
 package com.example.uidesignlab;
 
 public class User {
@@ -7,42 +6,43 @@ public class User {
     private String role;
     private String email;
 
-    // Empty constructor required by Firebase
+    // Empty constructor
     public User() {
     }
 
-    // Constructor with name, role and email
+    // Constructor with three fields
     public User(String name, String role, String email) {
         this.name = name;
         this.role = role;
         this.email = email;
     }
 
-    // Keep this constructor for older code
-    public User(String name, String role) {
-        this(name, role, "");
-    }
-
+    // Getter for name
     public String getName() {
         return name;
     }
 
+    // Setter for name
     public void setName(String name) {
         this.name = name;
     }
 
+    // Getter for role
     public String getRole() {
         return role;
     }
 
+    // Setter for role
     public void setRole(String role) {
         this.role = role;
     }
 
+    // Getter for email
     public String getEmail() {
         return email;
     }
 
+    // Setter for email
     public void setEmail(String email) {
         this.email = email;
     }
