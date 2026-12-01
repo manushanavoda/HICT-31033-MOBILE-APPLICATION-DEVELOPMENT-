@@ -5,6 +5,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
 
+    <!-- Lab 09: Location Permissions -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
     <permission
         android:name="com.example.uidesignlab.permission.READ_USERS"
         android:protectionLevel="signature" />
@@ -18,29 +22,36 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.UIDesignLab">
+
         <activity
             android:name=".BackgroundActivity"
             android:exported="false" />
+
         <activity
             android:name=".CloudActivity"
             android:exported="false" />
+
         <activity
             android:name=".UsersActivity"
             android:exported="false" />
+
         <activity
             android:name=".NotesActivity"
             android:exported="false" />
+
         <activity
             android:name=".DashboardActivity"
             android:exported="false" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true">
+
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
-
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
         </activity>
 
         <service
@@ -53,6 +64,7 @@
             android:authorities="com.example.uidesignlab.provider"
             android:exported="true"
             android:readPermission="com.example.uidesignlab.permission.READ_USERS" />
+
     </application>
 
 </manifest>
